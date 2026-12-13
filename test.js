@@ -272,6 +272,75 @@ section("対戦モード");
      "AI: レベル5の正答判定");
 }
 
+
+/* 10. 秒数×レベルチャレンジ */
+section("秒数×レベルチャレンジ");
+{
+  ok(L.CHALLENGE_SECONDS.join(",") === "30,20,10", "チャレンジ: 秒数は30・20・10");
+  ok(L.CHALLENGE_LEVELS.join(",") === "1,2,3", "チャレンジ: レベルは1・2・3");
+  ok(L.challengeTarget(30) === 10 && L.challengeTarget(20) === 7 && L.challengeTarget(10) === 4,
+     "チャレンジ: 目標は30秒10問・20秒7問・10秒4問");
+  ok(L.challengeKey(10, 3) === "10-3", "チャレンジ: 組み合わせキー");
+
+  for (let i = 0; i < 100; i++) {
+    const q1 = L.challengeQuestion(1, seeded(1000 + i));
+    if (!(Math.min(q1.a, q1.b) <= 5 && q1.choices.length === 3 &&
+          q1.choices.includes(q1.answerValue) && new Set(q1.choices).size === 3)) {
+      ok(false, "チャレンジ レベル1: 易しい式と重複なし3択");
+      break;
+    }
+    if (i === 99) ok(true, "チャレンジ レベル1: 易しい式と重複なし3択");
+  }
+  for (let i = 0; i < 100; i++) {
+    const q2 = L.challengeQuestion(2, seeded(2000 + i));
+    if (!(q2.choices.length === 5 && q2.choices.includes(q2.answerValue) &&
+          new Set(q2.choices).size === 5)) {
+      ok(false, "チャレンジ レベル2: 重複なし5択");
+      break;
+    }
+    if (i === 99) ok(true, "チャレンジ レベル2: 重複なし5択");
+  }
+  for (let i = 0; i < 100; i++) {
+    const q3 = L.challengeQuestion(3, seeded(3000 + i));
+    const restored = q3.blank === "a" ? q3.answerValue * q3.b : q3.a * q3.answerValue;
+    if (!(q3.a >= 6 && q3.b >= 6 && (q3.blank === "a" || q3.blank === "b") &&
+          restored === q3.product && q3.answerValue >= 6 && q3.answerValue <= 9)) {
+      ok(false, "チャレンジ レベル3: 6〜9同士の穴埋め");
+      break;
+    }
+    if (i === 99) ok(true, "チャレンジ レベル3: 6〜9同士の穴埋め");
+  }
+  const noRepeat = L.challengeQuestion(2, seeded(42), "7x8");
+  ok(noRepeat.key !== "7x8", "チャレンジ: 直前と同じ問題を避ける");
+
+  let st = L.createChallenge(10, 3);
+  let q = { answerValue: 7 };
+  let r = L.submitChallengeAnswer(st, q, 6);
+  ok(r.accepted && !r.ok && st.correct === 0 && st.wrong === 1 && !st.finished,
+     "チャレンジ: 誤答では終了せず次へ進める");
+  for (let i = 0; i < 4; i++) r = L.submitChallengeAnswer(st, q, 7);
+  ok(r.finished && r.cleared && st.correct === 4, "チャレンジ: 目標数でクリア");
+  r = L.submitChallengeAnswer(st, q, 7);
+  ok(!r.accepted && st.correct === 4, "チャレンジ: 終了後の解答は二重採点しない");
+
+  st = L.createChallenge(20, 2);
+  L.submitChallengeAnswer(st, q, 7);
+  L.expireChallenge(st);
+  ok(st.finished && !st.cleared, "チャレンジ: 目標未達で時間切れなら未クリア");
+
+  const clears = {};
+  ok(L.challengeClearedCount(clears) === 0 && L.challengeTitle(clears) === null,
+     "称号: 未クリアでは超スーパー九九名人なし");
+  for (const seconds of L.CHALLENGE_SECONDS) {
+    for (const level of L.CHALLENGE_LEVELS) clears[L.challengeKey(seconds, level)] = true;
+  }
+  ok(L.challengeClearedCount(clears) === 9, "称号: 9通りすべて数える");
+  ok(L.challengeTitle(clears) === "超スーパー九九名人", "称号: 9通りクリアで超スーパー九九名人");
+  delete clears["10-3"];
+  ok(L.challengeClearedCount(clears) === 8 && L.challengeTitle(clears) === null,
+     "称号: 8通りではまだ授与しない");
+}
+
 console.log("");
 console.log("結果: " + pass + " 件合格 / " + fail + " 件失敗");
 process.exit(fail === 0 ? 0 : 1);

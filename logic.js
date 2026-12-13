@@ -345,6 +345,119 @@
     return rng() < aiProfile(level).accuracy;
   }
 
+  /* 秒数×レベルチャレンジ。級とは独立で、制限時間内に目標数の正解を目指す。
+     30秒=10問、20秒=7問、10秒=4問。間違えたら次の問題へ進む。 */
+  var CHALLENGE_SECONDS = [30, 20, 10];
+  var CHALLENGE_LEVELS = [1, 2, 3];
+  var CHALLENGE_TARGETS = { 30: 10, 20: 7, 10: 4 };
+
+  function challengeKey(seconds, level) {
+    return seconds + "-" + level;
+  }
+
+  function challengeTarget(seconds) {
+    return CHALLENGE_TARGETS[seconds] || CHALLENGE_TARGETS[30];
+  }
+
+  function challengeClearedCount(clears) {
+    clears = clears || {};
+    var count = 0;
+    CHALLENGE_SECONDS.forEach(function (seconds) {
+      CHALLENGE_LEVELS.forEach(function (level) {
+        if (clears[challengeKey(seconds, level)]) count++;
+      });
+    });
+    return count;
+  }
+
+  function challengeTitle(clears) {
+    return challengeClearedCount(clears) >= 9 ? "超スーパー九九名人" : null;
+  }
+
+  function pickFormula(pool, rng, previousKey) {
+    var candidates = pool.filter(function (f) { return f.key !== previousKey; });
+    if (!candidates.length) candidates = pool;
+    return candidates[Math.floor(rng() * candidates.length)];
+  }
+
+  function easyChoices(q, rng) {
+    var set = {};
+    set[q.ans] = true;
+    var offsets = shuffle([10, -10, 20, -20, q.a * 2, -q.a * 2, q.b * 2, -q.b * 2, 5, -5], rng);
+    for (var i = 0; i < offsets.length && Object.keys(set).length < 3; i++) {
+      var c = q.ans + offsets[i];
+      if (c >= 1 && c <= 81 && !set[c]) set[c] = true;
+    }
+    for (var d = 3; Object.keys(set).length < 3 && d <= 81; d++) {
+      if (q.ans + d <= 81 && !set[q.ans + d]) set[q.ans + d] = true;
+      if (Object.keys(set).length >= 3) break;
+      if (q.ans - d >= 1 && !set[q.ans - d]) set[q.ans - d] = true;
+    }
+    return shuffle(Object.keys(set).map(Number), rng);
+  }
+
+  function challengeQuestion(level, rng, previousKey) {
+    rng = rng || Math.random;
+    var all = allFormulas();
+    var pool;
+    if (level === 1) {
+      pool = all.filter(function (f) { return Math.min(f.a, f.b) <= 5; });
+    } else if (level === 3) {
+      pool = all.filter(function (f) { return f.a >= 6 && f.b >= 6; });
+    } else {
+      pool = all;
+    }
+    var f = pickFormula(pool, rng, previousKey);
+    if (level === 3) {
+      var blank = rng() < 0.5 ? "a" : "b";
+      return {
+        a: f.a, b: f.b, product: f.ans, key: f.key,
+        blank: blank, answerValue: blank === "a" ? f.a : f.b,
+        choices: []
+      };
+    }
+    return {
+      a: f.a, b: f.b, product: f.ans, key: f.key,
+      blank: null, answerValue: f.ans,
+      choices: level === 1 ? easyChoices(f, rng) : makeChoices(f, 5, rng)
+    };
+  }
+
+  function createChallenge(seconds, level) {
+    return {
+      seconds: seconds,
+      level: level,
+      target: challengeTarget(seconds),
+      correct: 0,
+      wrong: 0,
+      answered: 0,
+      finished: false,
+      cleared: false
+    };
+  }
+
+  function submitChallengeAnswer(state, q, value) {
+    if (state.finished) {
+      return { accepted: false, ok: false, finished: true, cleared: state.cleared };
+    }
+    var ok = value === q.answerValue;
+    state.answered++;
+    if (ok) state.correct++; else state.wrong++;
+    if (state.correct >= state.target) {
+      state.finished = true;
+      state.cleared = true;
+    }
+    return { accepted: true, ok: ok, finished: state.finished, cleared: state.cleared };
+  }
+
+  function expireChallenge(state) {
+    if (!state.finished) {
+      state.finished = true;
+      state.cleared = state.correct >= state.target;
+    }
+    return state;
+  }
+
   var api = {
     TIME_LIMIT_MS: TIME_LIMIT_MS,
     TIME_LIMITS_MS: TIME_LIMITS_MS,
@@ -374,7 +487,18 @@
     AI_PROFILES: AI_PROFILES,
     aiProfile: aiProfile,
     aiDelayMs: aiDelayMs,
-    aiWillAnswerCorrect: aiWillAnswerCorrect
+    aiWillAnswerCorrect: aiWillAnswerCorrect,
+    CHALLENGE_SECONDS: CHALLENGE_SECONDS,
+    CHALLENGE_LEVELS: CHALLENGE_LEVELS,
+    CHALLENGE_TARGETS: CHALLENGE_TARGETS,
+    challengeKey: challengeKey,
+    challengeTarget: challengeTarget,
+    challengeClearedCount: challengeClearedCount,
+    challengeTitle: challengeTitle,
+    challengeQuestion: challengeQuestion,
+    createChallenge: createChallenge,
+    submitChallengeAnswer: submitChallengeAnswer,
+    expireChallenge: expireChallenge
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;

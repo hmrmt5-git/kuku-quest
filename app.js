@@ -62,7 +62,7 @@ function newProfile(nickname, icon) {
     history: {}, zukan: {}, diamonds: 0, lastDailyDate: "",
     house: { owned: [], equipped: {} },
     cert: null, attempts: [], lastResult: null,
-    hintFixedTotal: 0,
+    hintFixedTotal: 0, challengeClears: {},
   };
 }
 let store = null;
@@ -83,6 +83,7 @@ function loadStore() {
     delete p.reviewQueue;
     if (p.hintFixedTotal === undefined) p.hintFixedTotal = p.reviewFixedTotal || 0;
     delete p.reviewFixedTotal;
+    if (!p.challengeClears) p.challengeClears = {};
   });
 }
 function saveStore() {
@@ -111,6 +112,7 @@ function show(id, theme) {
 }
 function goHome() {
   stopRoundTimers();
+  stopChallengeTimers();
   stopVersusTimers();
   stopVersusVoice();
   band.playScene("home", true);
@@ -182,8 +184,10 @@ function renderHome() {
     speech = "きょうも きてくれて ありがとう！ダイヤを 1こ プレゼント💎";
   } else if (p.cleared.jokyu && !p.cleared.shinkyu) {
     speech = "すごい！かくしステージ「かみきゅう」が あらわれたよ！";
+  } else if (L.challengeTitle(p.challengeClears)) {
+    speech = "超スーパー九九名人だ！すごい！きろくに チャレンジしよう！";
   } else if (p.cleared.shinkyu) {
-    speech = "きみは くくの ほしだ！きろくに チャレンジしよう！";
+    speech = "九九名人だ！きみは くくの ほしだ！きろくに チャレンジしよう！";
   } else {
     speech = "ぼくは " + CONFIG.guideName + "。まちがえても だいじょうぶ。ヒントを 見て なおそう！" +
              levelLimitSec(target) + "びょうで ぜんぶ できたら ごうかくだよ！";
@@ -194,6 +198,8 @@ function renderHome() {
   const clearedNames = LEVEL_ORDER.filter(lv => p.cleared[lv]).map(lv => LEVELS[lv].kanji);
   $("homeLevel").textContent = "いまの級：" + (clearedNames.length ? clearedNames.join("・") + " 合格" : "まだ これから");
   $("homeGoal").textContent = "つぎの目標：" + LEVELS[target].kanji + "「" + LEVELS[target].place + "」";
+  const titles = profileTitles(p);
+  $("homeTitle").textContent = titles.length ? "🏆 称号：" + titles.join(" ／ ") : "";
   $("btn-start").textContent = "ぼうけんを はじめる（" + LEVELS[target].name + "）";
   $("btn-start").onclick = () => startRound("game", target);
 
@@ -218,6 +224,7 @@ function renderHome() {
     };
     wrap.appendChild(b);
   });
+  renderChallengeHome(p);
   renderBestList();
   if (!storageOK) $("storageNotice").style.display = "block";
 }
@@ -375,7 +382,9 @@ function renderProfiles() {
     b.innerHTML = "<span class='avatar'>" + p.icon + "</span><span>" + escapeHtml(p.nickname) +
       (p.id === store.currentId ? "（いま あそんでいる）" : "") + "<br><small>💎" + p.diamonds +
       "こ ／ " + LEVEL_ORDER.filter(lv => p.cleared[lv]).map(lv => LEVELS[lv].kanji).join("・") +
-      (LEVEL_ORDER.some(lv => p.cleared[lv]) ? " 合格" : "これから") + "</small></span>";
+      (LEVEL_ORDER.some(lv => p.cleared[lv]) ? " 合格" : "これから") +
+      (profileTitles(p).length ? "<br>🏆 " + profileTitles(p).join(" ／ ") : "") +
+      "</small></span>";
     b.onclick = () => { store.currentId = p.id; saveStore(); goHome(); };
     list.appendChild(b);
   });
@@ -404,6 +413,266 @@ $("btn-add-profile").onclick = () => {
   goHome();
 };
 
+
+
+/* ===== 秒数×レベルチャレンジ ===== */
+const challengeSelection = { seconds: 30, level: 1 };
+let challengeGame = null;
+const CHALLENGE_LEVEL_TEXT = {
+  1: "レベル1：一番簡単。3択で答えます",
+  2: "レベル2：すべての九九から出題。5択で答えます",
+  3: "レベル3：超難問の穴埋め問題。□に入る数を選んでね"
+};
+function profileTitles(p) {
+  const titles = [];
+  if (L.challengeTitle(p.challengeClears)) titles.push("超スーパー九九名人");
+  if (p.cleared && p.cleared.shinkyu) titles.push("九九名人");
+  return titles;
+}
+function renderChallengeHome(p) {
+  const clears = p.challengeClears || {};
+  $("challengeSeconds").innerHTML = L.CHALLENGE_SECONDS.map(seconds => {
+    const done = L.CHALLENGE_LEVELS.filter(level => clears[L.challengeKey(seconds, level)]).length;
+    return "<button type='button' data-challenge-seconds='" + seconds + "' class='" +
+      (seconds === challengeSelection.seconds ? "on" : "") + (done === 3 ? " cleared" : "") +
+      "'><b>" + seconds + "秒</b>" + L.challengeTarget(seconds) + "問正解でクリア" +
+      (done ? "<br>✅ " + done + "/3" : "") + "</button>";
+  }).join("");
+  $("challengeLevels").innerHTML = L.CHALLENGE_LEVELS.map(level => {
+    const done = L.CHALLENGE_SECONDS.filter(seconds => clears[L.challengeKey(seconds, level)]).length;
+    const label = level === 1 ? "一番簡単" : level === 2 ? "ふつう〜難しい" : "超難問・穴埋め";
+    return "<button type='button' data-challenge-level='" + level + "' class='" +
+      (level === challengeSelection.level ? "on" : "") + (done === 3 ? " cleared" : "") +
+      "'><b>レベル" + level + "</b>" + label +
+      (done ? "<br>✅ " + done + "/3" : "") + "</button>";
+  }).join("");
+  document.querySelectorAll("[data-challenge-seconds]").forEach(b => {
+    b.onclick = () => { challengeSelection.seconds = Number(b.dataset.challengeSeconds); renderHome(); };
+  });
+  document.querySelectorAll("[data-challenge-level]").forEach(b => {
+    b.onclick = () => { challengeSelection.level = Number(b.dataset.challengeLevel); renderHome(); };
+  });
+  const key = L.challengeKey(challengeSelection.seconds, challengeSelection.level);
+  $("challengeSummary").textContent =
+    challengeSelection.seconds + "秒 × レベル" + challengeSelection.level + "：" +
+    L.challengeTarget(challengeSelection.seconds) + "問正解でクリア" +
+    (clears[key] ? "（クリア済み✅）" : "") + "。" + CHALLENGE_LEVEL_TEXT[challengeSelection.level] + "。";
+  let grid = "<div class='head'>秒数＼レベル</div>" +
+    L.CHALLENGE_LEVELS.map(level => "<div class='head'>レベル" + level + "</div>").join("");
+  L.CHALLENGE_SECONDS.forEach(seconds => {
+    grid += "<div class='head'>" + seconds + "秒</div>" + L.CHALLENGE_LEVELS.map(level => {
+      const done = !!clears[L.challengeKey(seconds, level)];
+      return "<div class='" + (done ? "done" : "") + "'>" + (done ? "✅" : "・") + "</div>";
+    }).join("");
+  });
+  $("challengeGrid").innerHTML = grid;
+  const count = L.challengeClearedCount(clears);
+  $("challengeTitleLine").textContent = count >= 9
+    ? "🏆 称号「超スーパー九九名人」を持っています！"
+    : "9通りすべてクリアすると「超スーパー九九名人」！（いま " + count + "/9）";
+}
+function stopChallengeTimers() {
+  if (!challengeGame) return;
+  if (challengeGame.timerId) clearInterval(challengeGame.timerId);
+  if (challengeGame.countdownId) clearInterval(challengeGame.countdownId);
+  if (challengeGame.nextId) clearTimeout(challengeGame.nextId);
+  challengeGame.timerId = null;
+  challengeGame.countdownId = null;
+  challengeGame.nextId = null;
+}
+function startChallenge() {
+  band.ensure();
+  stopChallengeTimers();
+  const seconds = challengeSelection.seconds;
+  const level = challengeSelection.level;
+  challengeGame = {
+    seconds: seconds,
+    level: level,
+    state: L.createChallenge(seconds, level),
+    question: null,
+    previousKey: null,
+    deadline: 0,
+    timerId: null,
+    countdownId: null,
+    nextId: null,
+    accepting: false,
+    newlyCleared: false,
+    titleAwarded: false
+  };
+  show("screen-challenge");
+  $("challengeModeLabel").textContent = seconds + "秒 × レベル" + level;
+  $("challengeScore").textContent = "正解 0 / " + challengeGame.state.target + "問";
+  $("challengeTimerText").textContent = "のこり " + seconds + "びょう";
+  $("challengeTimerBar").style.width = "100%";
+  $("challengeTimerBar").className = "";
+  $("challengeQuestionArea").style.display = "none";
+  const cd = $("challengeCountdown");
+  cd.style.display = "block";
+  let n = 3;
+  cd.textContent = n;
+  band.countdownTick(false);
+  challengeGame.countdownId = setInterval(() => {
+    n--;
+    if (n > 0) {
+      cd.textContent = n;
+      band.countdownTick(false);
+    } else {
+      clearInterval(challengeGame.countdownId);
+      challengeGame.countdownId = null;
+      cd.textContent = "スタート！";
+      band.countdownTick(true);
+      const scenes = { 1: "shokyu", 2: "jokyu", 3: "shinkyu" };
+      band.playScene(scenes[level], true);
+      challengeGame.deadline = performance.now() + seconds * 1000;
+      challengeGame.timerId = setInterval(tickChallenge, 50);
+      challengeGame.nextId = setTimeout(() => {
+        if (!challengeGame || challengeGame.state.finished) return;
+        cd.style.display = "none";
+        $("challengeQuestionArea").style.display = "block";
+        renderChallengeQuestion();
+      }, 350);
+    }
+  }, 650);
+}
+function renderChallengeQuestion() {
+  if (!challengeGame || challengeGame.state.finished) return;
+  const q = L.challengeQuestion(challengeGame.level, Math.random, challengeGame.previousKey);
+  challengeGame.question = q;
+  challengeGame.previousKey = q.key;
+  challengeGame.accepting = true;
+  $("challengeQuestion").textContent = q.blank === "a"
+    ? "□ × " + q.b + " = " + q.product
+    : q.blank === "b"
+      ? q.a + " × □ = " + q.product
+      : q.a + " × " + q.b + " = ?";
+  $("challengeFeedback").textContent = challengeGame.level === 3
+    ? "□に入る数を選んでね！"
+    : "こたえを選んでね！";
+  const area = $("challengeAnswerArea");
+  if (challengeGame.level === 3) {
+    area.innerHTML = "<div class='challenge-keypad'>" +
+      [1,2,3,4,5,6,7,8,9].map(v =>
+        "<button type='button' class='challenge-key' data-challenge-value='" + v + "'>" + v + "</button>"
+      ).join("") + "</div>";
+  } else {
+    area.innerHTML = "<div class='challenge-choices count" + q.choices.length + "'>" +
+      q.choices.map(v =>
+        "<button type='button' class='challenge-choice' data-challenge-value='" + v + "'>" + v + "</button>"
+      ).join("") + "</div>";
+  }
+  area.querySelectorAll("[data-challenge-value]").forEach(b => {
+    b.onclick = () => submitChallengeChoice(Number(b.dataset.challengeValue), b);
+  });
+}
+function submitChallengeChoice(value, button) {
+  if (!challengeGame || !challengeGame.accepting || challengeGame.state.finished) return;
+  if (performance.now() >= challengeGame.deadline) {
+    finishChallenge(false);
+    return;
+  }
+  challengeGame.accepting = false;
+  const q = challengeGame.question;
+  const result = L.submitChallengeAnswer(challengeGame.state, q, value);
+  if (!result.accepted) return;
+  if (button) button.classList.add(result.ok ? "correct" : "wrong");
+  document.querySelectorAll("#challengeAnswerArea button").forEach(b => {
+    b.disabled = true;
+    if (Number(b.dataset.challengeValue) === q.answerValue) b.classList.add("correct");
+  });
+  $("challengeScore").textContent =
+    "正解 " + challengeGame.state.correct + " / " + challengeGame.state.target + "問";
+  if (result.ok) {
+    band.sfxCoin();
+    band.setCombo(challengeGame.state.correct);
+    $("challengeFeedback").textContent = "せいかい！";
+  } else {
+    band.sfxWrong();
+    band.setCombo(0);
+    $("challengeFeedback").textContent = q.blank
+      ? "ざんねん。□は " + q.answerValue + " だよ。"
+      : "ざんねん。こたえは " + q.answerValue + " だよ。";
+  }
+  if (result.finished && result.cleared) {
+    finishChallenge(true);
+    return;
+  }
+  challengeGame.nextId = setTimeout(renderChallengeQuestion, result.ok ? 280 : 780);
+}
+function tickChallenge() {
+  if (!challengeGame || challengeGame.state.finished) return;
+  const remainMs = challengeGame.deadline - performance.now();
+  const remainSec = Math.max(0, Math.ceil(remainMs / 1000));
+  $("challengeTimerText").textContent = "のこり " + remainSec + "びょう";
+  $("challengeTimerBar").style.width =
+    Math.max(0, Math.min(100, remainMs / (challengeGame.seconds * 1000) * 100)) + "%";
+  $("challengeTimerBar").className = remainSec <= 5 ? "warn" : "";
+  if (remainMs <= 0) finishChallenge(false);
+}
+function finishChallenge(cleared) {
+  if (!challengeGame || challengeGame.state.finished && challengeGame.resultShown) return;
+  if (!cleared) L.expireChallenge(challengeGame.state);
+  challengeGame.state.finished = true;
+  challengeGame.state.cleared = !!cleared;
+  challengeGame.accepting = false;
+  stopChallengeTimers();
+  const p = profile();
+  if (!p.challengeClears) p.challengeClears = {};
+  const key = L.challengeKey(challengeGame.seconds, challengeGame.level);
+  challengeGame.newlyCleared = cleared && !p.challengeClears[key];
+  if (cleared) {
+    const before = L.challengeClearedCount(p.challengeClears);
+    p.challengeClears[key] = true;
+    challengeGame.titleAwarded = before < 9 && L.challengeClearedCount(p.challengeClears) >= 9;
+    saveStore();
+  }
+  challengeGame.resultShown = true;
+  showChallengeResult();
+}
+function showChallengeResult() {
+  const game = challengeGame;
+  const panel = $("resultPanel");
+  show("screen-result");
+  const cleared = game.state.cleared;
+  if (cleared) {
+    band.fanfare(game.titleAwarded || game.level === 3);
+    band.sfxChest();
+  } else {
+    band.playScene("encourage", true);
+  }
+  const count = L.challengeClearedCount(profile().challengeClears);
+  panel.innerHTML =
+    (game.titleAwarded
+      ? "<div class='title-award'>🏆 称号を授与します！<span class='title-name'>超スーパー九九名人</span>" +
+        "9通りすべてクリアしました！</div>"
+      : "") +
+    "<img class='bigimg " + (cleared ? "bounce-big" : "") + "' src='" +
+      (cleared ? LEVELS.jokyu.img : "gakkari.jpg") + "' alt=''>" +
+    "<div class='result-msg'>" +
+      (cleared
+        ? game.seconds + "秒 × レベル" + game.level + "<br>クリア！"
+        : "タイムアップ！") +
+    "</div>" +
+    "<div class='result-sub'>正解：" + game.state.correct + " / " + game.state.target + "問" +
+      "<br>まちがえた回数：" + game.state.wrong + "回" +
+      (game.newlyCleared ? "<br>✅ 新しい組み合わせをクリア！" : "") +
+      "<br>チャレンジのクリア状況：" + count + " / 9" +
+      (count >= 9 ? "<br>🏆 称号：超スーパー九九名人" : "") +
+    "</div>";
+  if (cleared) {
+    confetti(game.titleAwarded);
+    if (game.titleAwarded) fireworks();
+  }
+  const btns = [];
+  btns.push(["おなじ組み合わせに もういちど", "orange", () => startChallenge()]);
+  btns.push(["ホームで組み合わせを変える", "", goHome]);
+  panel.appendChild(resultButtons(btns));
+}
+$("btn-challenge-start").onclick = startChallenge;
+$("btn-challenge-quit").onclick = () => {
+  stopChallengeTimers();
+  challengeGame = null;
+  goHome();
+};
 
 /* ===== 対戦モード（二人対戦／AIそうたろう） ===== */
 const versusSetup = {
@@ -1179,6 +1448,7 @@ function finishRound() {
       round.certIssued = true;
     }
     round.firstClear = !wasCleared;
+    if (round.level === "shinkyu" && round.firstClear) round.titleAwarded = "九九名人";
   }
   // ダイヤは合格時のみ1個（ヒントで直しても増えない）
   round.diamondEarned = L.diamondForRound(result.passed);
@@ -1242,6 +1512,10 @@ function showResult() {
     band.fanfare(round.level === "jokyu" || round.level === "shinkyu");
     band.sfxChest();
     panel.innerHTML =
+      (round.titleAwarded
+        ? "<div class='title-award'>🏆 称号を授与します！<span class='title-name'>" +
+          round.titleAwarded + "</span>神級をクリアしました！</div>"
+        : "") +
       "<div class='chest'>🎁</div>" +
       "<img class='bigimg " + lv.bounce + (round.level === "jokyu" ? " gold-glow" : "") +
         "' src='" + lv.img + "' alt=''>" +
@@ -1420,8 +1694,12 @@ function renderRecords() {
       [0,1,2].map(i => "<td>" + (top[i] ? fmtSec(top[i].timeMs) : "―") + "</td>").join("") + "</tr>";
   });
   $("recordsBest").innerHTML = html + "</table>";
-  $("certArea").innerHTML = p.cert
-    ? "<button class='btn purple' id='btn-view-cert'>📜 九九達人認定証を 見る</button>" : "";
+  const titles = profileTitles(p);
+  $("certArea").innerHTML =
+    "<p style='font-weight:bold;line-height:1.8;margin:10px 0;'>🏆 称号：" +
+    (titles.length ? titles.join(" ／ ") : "まだありません") +
+    "<br>⏱️ 秒数×レベルチャレンジ：" + L.challengeClearedCount(p.challengeClears) + " / 9 クリア</p>" +
+    (p.cert ? "<button class='btn purple' id='btn-view-cert'>📜 九九達人認定証を 見る</button>" : "");
   if (p.cert) $("btn-view-cert").onclick = renderCert;
 
   const weak = Object.entries(p.history)
@@ -1558,6 +1836,53 @@ function fireworks() {
     else ctx.clearRect(0, 0, cv.width, cv.height);
   })(t0);
 }
+
+
+/* ===== 無操作1分でサウンド自動停止 ===== */
+const IDLE_SOUND_MS = 60000;
+let idleSoundTimer = null;
+let soundStoppedByIdle = false;
+function updateSoundIdleStatus() {
+  const el = $("soundIdleStatus");
+  if (el) {
+    el.textContent = soundStoppedByIdle
+      ? "いまは無操作のため音を止めています。画面をタップすると再開します。"
+      : "1分間操作しないと、音は自動で止まります。画面をタップすると再開します。";
+  }
+}
+function stopSoundForIdle() {
+  soundStoppedByIdle = true;
+  band.stopLoop();
+  band.duck(false);
+  [voiceAudio, tenSecondAudio, versusVoiceAudio].forEach(audio => {
+    if (audio) { try { audio.pause(); } catch (e) {} }
+  });
+  voiceAudio = null;
+  tenSecondAudio = null;
+  versusVoiceAudio = null;
+  try { speechSynthesis.cancel(); } catch (e) {}
+  updateSoundIdleStatus();
+}
+function resumeSoundAfterIdle() {
+  if (!soundStoppedByIdle) return;
+  soundStoppedByIdle = false;
+  band.ensure();
+  if (store.settings.bgm && band.scene) band.playScene(band.scene, false);
+  updateSoundIdleStatus();
+}
+function resetIdleSoundTimer() {
+  if (idleSoundTimer) clearTimeout(idleSoundTimer);
+  idleSoundTimer = setTimeout(stopSoundForIdle, IDLE_SOUND_MS);
+}
+function noteUserActivity() {
+  resumeSoundAfterIdle();
+  resetIdleSoundTimer();
+}
+["pointerdown", "touchstart", "mousedown", "keydown", "wheel"].forEach(type => {
+  document.addEventListener(type, noteUserActivity, { passive: true });
+});
+resetIdleSoundTimer();
+updateSoundIdleStatus();
 
 /* ===== 初期化 ===== */
 loadStore();

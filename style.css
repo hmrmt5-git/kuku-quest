@@ -109,6 +109,64 @@ input[type=text] { width:100%; font-family:inherit; font-size:20px; padding:12px
   border-color:#2e4d1c; box-shadow:0 4px 0 #2e4d1c; }
 .kana-key.blank { visibility:hidden; }
 
+/* 秒数×レベルチャレンジ */
+.home-title { min-height:1.5em; margin-top:6px; font-weight:bold; color:#7a4a08; }
+.challenge-home p { font-weight:bold; line-height:1.6; }
+.challenge-select-label { font-weight:bold; margin:12px 0 6px; color:#7a4a08; }
+.challenge-options { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.challenge-options button { min-height:58px; font-family:inherit; font-size:17px; font-weight:bold;
+  cursor:pointer; background:#fff; border:3px solid #3a2c1c; box-shadow:0 4px 0 #3a2c1c;
+  border-radius:2px; padding:5px 2px; }
+.challenge-options button b { display:block; font-size:24px; }
+.challenge-options button.on { background:#ffb03a; outline:3px solid #7a4a08; }
+.challenge-options button.cleared { background:#e4f5d8; }
+.challenge-options button.on.cleared { background:#a5e88a; }
+.challenge-summary { margin:12px 0 8px; color:#b3540a; }
+.challenge-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:5px; margin:8px 0;
+  font-weight:bold; text-align:center; }
+.challenge-grid div { background:#fff; border:2px solid #3a2c1c; padding:7px 2px; min-height:42px; }
+.challenge-grid .head { background:#f3e3bb; color:#7a4a08; }
+.challenge-grid .done { background:#a5e88a; }
+.challenge-title-line { min-height:1.6em; color:#7a2410; }
+.challenge-status { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;
+  font-size:19px; font-weight:bold; color:#14401f; text-shadow:1px 1px 0 #fff; margin:8px 2px; }
+#challengeTimerWrap { background:#3a2c1c; padding:8px; box-shadow:0 5px 0 rgba(0,0,0,.35); }
+#challengeTimerBarOuter { background:#5c4a33; height:24px; border:3px solid #20180f; overflow:hidden; }
+#challengeTimerBar { height:100%; width:100%;
+  background:repeating-linear-gradient(90deg,#ff7a5c 0 22px,#e84e2b 22px 44px); }
+#challengeTimerBar.warn { background:repeating-linear-gradient(90deg,#ffb03a 0 22px,#f29c1d 22px 44px); }
+#challengeTimerText { color:#fff; text-align:center; font-size:25px; font-weight:bold;
+  margin-top:4px; letter-spacing:2px; }
+.challenge-question-panel { text-align:center; }
+#challengeCountdown { font-size:clamp(54px,16vw,92px); font-weight:bold; color:#b3540a;
+  min-height:1.35em; text-shadow:3px 3px 0 #f3e3bb; }
+#challengeQuestion { font-size:clamp(46px,14vw,78px); font-weight:bold; letter-spacing:3px;
+  text-shadow:3px 3px 0 #f3e3bb; line-height:1.2; margin:8px 0 14px; }
+.challenge-choices { display:grid; gap:10px; }
+.challenge-choices.count3 { grid-template-columns:repeat(3,1fr); }
+.challenge-choices.count5 { grid-template-columns:repeat(5,1fr); }
+.challenge-choice, .challenge-key { min-height:66px; font-family:inherit;
+  font-size:clamp(25px,7vw,36px); font-weight:bold; cursor:pointer; color:#2b2118;
+  background:linear-gradient(#fdf6dd,#f3e3bb); border:4px solid #3a2c1c;
+  box-shadow:0 5px 0 #3a2c1c; border-radius:2px; }
+.challenge-choice:active, .challenge-key:active { transform:translateY(3px); box-shadow:0 2px 0 #3a2c1c; }
+.challenge-choice.correct, .challenge-key.correct { background:linear-gradient(#a5e88a,#7ac74f); }
+.challenge-choice.wrong, .challenge-key.wrong { background:linear-gradient(#ffb3a0,#ff8a70); }
+.challenge-keypad { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; max-width:360px; margin:0 auto; }
+#challengeFeedback { min-height:1.7em; margin-top:12px; font-size:clamp(19px,5.4vw,26px);
+  font-weight:bold; color:#b3540a; }
+.title-award { background:#fff3d6; border:4px solid #b3540a; box-shadow:0 5px 0 #7a4a08;
+  padding:14px 10px; margin:14px 0; text-align:center; font-weight:bold; line-height:1.6; }
+.title-award .title-name { display:block; font-size:clamp(28px,8vw,42px); color:#7a2410; }
+@media (max-width:520px) {
+  .challenge-options button { font-size:14px; }
+  .challenge-options button b { font-size:21px; }
+  .challenge-grid { font-size:14px; }
+  .challenge-choices.count5 { gap:6px; }
+  .challenge-choice { min-height:58px; padding:2px; }
+  .challenge-key { min-height:60px; }
+}
+
 /* 対戦モード */
 .versus-home p { font-weight:bold; line-height:1.6; margin-bottom:4px; }
 .versus-setup-card { background:#fff; border:3px solid #3a2c1c; box-shadow:0 4px 0 #3a2c1c;

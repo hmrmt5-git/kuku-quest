@@ -28,8 +28,21 @@
         <span id="homeLevel"></span>
         <span id="homeGoal"></span>
       </div>
+      <div id="homeTitle" class="home-title"></div>
       <button class="btn" id="btn-start" style="font-size:clamp(24px,7vw,32px);">ぼうけんを はじめる</button>
       <div id="levelButtons"></div>
+    </div>
+    <div class="panel challenge-home">
+      <h2>⏱️ 秒数×レベル チャレンジ</h2>
+      <p>級とは関係なく挑戦できるよ。制限時間内に目標の数だけ正解しよう！</p>
+      <div class="challenge-select-label">秒数を選んでね</div>
+      <div id="challengeSeconds" class="challenge-options"></div>
+      <div class="challenge-select-label">レベルを選んでね</div>
+      <div id="challengeLevels" class="challenge-options"></div>
+      <p id="challengeSummary" class="challenge-summary"></p>
+      <div id="challengeGrid" class="challenge-grid" aria-label="チャレンジのクリア状況"></div>
+      <p id="challengeTitleLine" class="challenge-title-line"></p>
+      <button class="btn red" id="btn-challenge-start">チャレンジ スタート！</button>
     </div>
     <div class="panel versus-home">
       <h2>⚔️ たいせんモード</h2>
@@ -105,6 +118,27 @@
       </div>
     </div>
     <button class="btn gray" id="btn-quit">やめる</button>
+  </section>
+
+  <!-- ===== 秒数×レベルチャレンジ ===== -->
+  <section id="screen-challenge" class="screen">
+    <div class="challenge-status">
+      <span id="challengeModeLabel"></span>
+      <span id="challengeScore"></span>
+    </div>
+    <div id="challengeTimerWrap">
+      <div id="challengeTimerBarOuter"><div id="challengeTimerBar"></div></div>
+      <div id="challengeTimerText">のこり --びょう</div>
+    </div>
+    <div class="panel challenge-question-panel">
+      <div id="challengeCountdown" style="display:none;"></div>
+      <div id="challengeQuestionArea">
+        <div id="challengeQuestion">7 × 8 = ?</div>
+        <div id="challengeAnswerArea"></div>
+        <div id="challengeFeedback" aria-live="polite"></div>
+      </div>
+    </div>
+    <button class="btn gray" id="btn-challenge-quit">チャレンジを やめる</button>
   </section>
 
   <!-- ===== 対戦設定 ===== -->
@@ -223,6 +257,7 @@
       <div class="toggle-row"><button id="setSfxOn">オン</button><button id="setSfxOff">オフ</button></div>
       <h2>🗣️ おうえんの こえ</h2>
       <div class="toggle-row"><button id="setVoiceOn">オン</button><button id="setVoiceOff">オフ</button></div>
+      <p id="soundIdleStatus" class="versus-note"></p>
     </div>
     <button class="btn gray" data-back>ホームに もどる</button>
   </section>
