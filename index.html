@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>そうたろうの九九クエスト</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="bg" aria-hidden="true"></div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<div id="app">
+  <!-- ===== ホーム ===== -->
+  <section id="screen-home" class="screen active">
+    <h1 class="title" id="gameTitle"></h1>
+    <p class="subtitle">まちがえても だいじょうぶ。ヒントを 見て なおそう！<br>10もん ぜんぶを きゅうの じかんないに できたら ごうかく！ はしを わたろう！</p>
+    <div class="panel">
+      <div class="guide-wrap">
+        <img class="guide-img" src="soutarou.jpg" alt="あんないやく">
+        <div class="speech" id="guideSpeech"></div>
+      </div>
+      <div class="status-line" style="margin-top:12px;">
+        <span id="homeProfile"></span>
+        <span class="diamond-count" id="homeDiamonds"></span>
+      </div>
+      <div class="status-line">
+        <span id="homeLevel"></span>
+        <span id="homeGoal"></span>
+      </div>
+      <button class="btn" id="btn-start" style="font-size:clamp(24px,7vw,32px);">ぼうけんを はじめる</button>
+      <div id="levelButtons"></div>
+    </div>
+    <div class="panel versus-home">
+      <h2>⚔️ たいせんモード</h2>
+      <p>じかんせいげんなし。10もんで、さきに せいかいした人が 1てん！</p>
+      <button class="btn orange" id="btn-versus-two">👥 ふたりで たいせん</button>
+      <button class="btn purple" id="btn-versus-ai">🤖 AIそうたろうに チャレンジ</button>
+    </div>
+    <nav class="navrow" aria-label="メニュー">
+      <button data-nav="practice"><span class="ico">✏️</span>れんしゅう</button>
+      <button data-nav="zukan"><span class="ico">📖</span>ずかん</button>
+      <button data-nav="house"><span class="ico">🏠</span>いえ</button>
+      <button data-nav="records"><span class="ico">🏆</span>きろく</button>
+      <button data-nav="settings"><span class="ico">🔊</span>おと</button>
+    </nav>
+    <div class="panel">
+      <h2>🏆 ベストタイム</h2>
+      <div class="toggle-row" role="group" aria-label="ランキング切替">
+        <button id="rankMine" class="on">じぶん</button>
+        <button id="rankEveryone">みんな</button>
+      </div>
+      <div id="bestList"></div>
+    </div>
+    <button class="btn gray" id="btn-profiles">👤 プレイヤーを かえる</button>
+    <p id="storageNotice" class="notice" style="display:none;">
+      この ブラウザでは きろくが ほぞんできません。あそぶことは できますが、
+      ページを とじると きろくは きえてしまいます。
+    </p>
+  </section>
+
+  <!-- ===== プロフィール ===== -->
+  <section id="screen-profiles" class="screen">
+    <h1 class="title">プレイヤー</h1>
+    <div class="panel">
+      <div class="profile-list" id="profileList"></div>
+    </div>
+    <div class="panel">
+      <h2>あたらしい プレイヤー</h2>
+      <label for="newNickname" style="font-weight:bold;">ニックネーム</label>
+      <input type="text" id="newNickname" maxlength="10" placeholder="あいうキーボードで 入れてね" readonly inputmode="none" aria-describedby="nicknameMessage">
+      <div id="nicknameMessage" class="nickname-message" aria-live="polite">あいうキーボードで ニックネームを 入れてね</div>
+      <div id="kanaKeyboard" class="kana-keyboard" aria-label="あいうキーボード"></div>
+      <div style="font-weight:bold; margin-top:14px;">アイコンを えらんでね</div>
+      <div class="icon-pick" id="iconPick"></div>
+      <button class="btn" id="btn-add-profile">つくる</button>
+    </div>
+    <button class="btn gray" data-back>ホームに もどる</button>
+  </section>
+
+  <!-- ===== ゲーム ===== -->
+  <section id="screen-game" class="screen">
+    <div id="timerWrap">
+      <div id="timerBarOuter"><div id="timerBar"></div></div>
+      <div id="timerText">のこり --びょう</div>
+    </div>
+    <div id="tenSecondNotice" role="status" aria-live="assertive" style="display:none;">残り10秒！でも、焦らなくていいよっ！！</div>
+    <div id="progressLine">
+      <span id="progressText">1 / 10 もんめ</span>
+      <span id="combo"></span>
+    </div>
+    <div id="bridgeWrap" aria-hidden="true">
+      <div class="cliff left"></div>
+      <div id="bridge"></div>
+      <div class="cliff right"></div>
+      <div id="goalFlag">🚩</div>
+      <div id="hero">🧒</div>
+    </div>
+    <div class="panel">
+      <div id="countdown" style="display:none;"></div>
+      <div id="questionArea">
+        <div id="question">7 × 8 = ?</div>
+        <div id="answerArea"></div>
+        <div id="feedback" aria-live="polite"></div>
+      </div>
+    </div>
+    <button class="btn gray" id="btn-quit">やめる</button>
+  </section>
+
+  <!-- ===== 対戦設定 ===== -->
+  <section id="screen-versus-setup" class="screen">
+    <h1 class="title" id="versusSetupTitle">たいせん</h1>
+    <p class="subtitle" id="versusSetupSubtitle"></p>
+    <div class="panel">
+      <div id="versusPlayers"></div>
+      <div id="versusAiLevelWrap" style="display:none;">
+        <h2>AIそうたろうの つよさ</h2>
+        <div id="versusAiLevels" class="ai-levels"></div>
+        <p id="versusAiLevelText" class="versus-note"></p>
+      </div>
+      <div id="versusNameMessage" class="nickname-message" aria-live="polite"></div>
+      <div id="versusKanaKeyboard" class="kana-keyboard" aria-label="たいせん用あいうキーボード"></div>
+      <button class="btn red" id="btn-versus-start">たいせん スタート！</button>
+    </div>
+    <button class="btn gray" data-back>ホームに もどる</button>
+  </section>
+
+  <!-- ===== 対戦ゲーム ===== -->
+  <section id="screen-versus-game" class="screen">
+    <div class="versus-status">
+      <span id="versusProgress">1 / 10 もんめ</span>
+      <span id="versusModeLabel"></span>
+    </div>
+    <div id="versusPlayer0" class="versus-player"></div>
+    <div class="panel versus-question-panel">
+      <div id="versusQuestion">7 × 8 = ?</div>
+      <div id="versusFeedback" aria-live="polite">さきに せいかいした人が 1てん！</div>
+    </div>
+    <div id="versusPlayer1" class="versus-player"></div>
+    <button class="btn gray" id="btn-versus-quit">たいせんを やめる</button>
+  </section>
+
+  <!-- ===== 結果 ===== -->
+  <section id="screen-result" class="screen">
+    <div class="panel" id="resultPanel"></div>
+  </section>
+
+  <!-- ===== 練習 ===== -->
+  <section id="screen-practice" class="screen">
+    <h1 class="title">れんしゅう</h1>
+    <p class="subtitle">じかんは むげんだい。まちがえたら ヒントを 見て なおそう！<br>すきな だんを えらぼう！</p>
+    <div class="panel">
+      <h2>どの だんを れんしゅうする？</h2>
+      <div class="dan-grid" id="danGrid"></div>
+      <div class="toggle-row">
+        <button id="practiceOrder" class="on">じゅんばん</button>
+        <button id="practiceRandom">ランダム</button>
+      </div>
+      <div class="toggle-row">
+        <button id="practiceChoice" class="on">3たく</button>
+        <button id="practiceInput">すうじキー</button>
+      </div>
+      <button class="btn" id="btn-practice-start">れんしゅう スタート</button>
+    </div>
+    <button class="btn gray" data-back>ホームに もどる</button>
+  </section>
+
+  <!-- ===== 図鑑 ===== -->
+  <section id="screen-zukan" class="screen">
+    <h1 class="title">九九マスターずかん</h1>
+    <p class="subtitle" id="zukanSummary"></p>
+    <div class="panel">
+      <div class="zukan" id="zukanGrid"></div>
+      <p style="font-weight:bold; line-height:1.8;">
+        ⬜ まだ　🟨 ちょうせん中　🟫 木（1回）　🟩 草（2回）　💎 ダイヤ（3回いじょう）<br>
+        じぶんの ちからで せいかいすると すすむよ。
+      </p>
+    </div>
+    <button class="btn gray" data-back>ホームに もどる</button>
+  </section>
+
+  <!-- ===== 家 ===== -->
+  <section id="screen-house" class="screen">
+    <h1 class="title">ぼくの いえ</h1>
+    <p class="subtitle">ダイヤで いえを かざろう！</p>
+    <div class="panel">
+      <div class="status-line"><span class="diamond-count" id="houseDiamonds"></span></div>
+      <div class="house-view" id="houseView"></div>
+      <div id="shopList"></div>
+    </div>
+    <button class="btn gray" data-back>ホームに もどる</button>
+  </section>
+
+  <!-- ===== 記録・保護者 ===== -->
+  <section id="screen-records" class="screen">
+    <h1 class="title">きろく</h1>
+    <div class="panel">
+      <h2>🏆 ベストタイム</h2>
+      <div id="recordsBest"></div>
+      <div id="certArea"></div>
+    </div>
+    <div class="panel">
+      <h2>👨‍👩‍👧 おうちの人へ（保護者画面）</h2>
+      <div id="parentInfo"></div>
+      <p style="line-height:1.8; margin-top:10px;">
+        記録はこの端末のこのブラウザの中（localStorage）にだけ保存され、
+        外部へ送信されることはありません。「みんな」ランキングも、このブラウザに
+        登録されたプレイヤー同士の比較で、他の端末とは共有されません。
+        ブラウザのデータを消去すると記録も消えます。
+      </p>
+      <button class="btn red" id="btn-delete-record">このプレイヤーの きろくを けす</button>
+    </div>
+    <button class="btn gray" data-back>ホームに もどる</button>
+  </section>
+
+  <!-- ===== 音設定 ===== -->
+  <section id="screen-settings" class="screen">
+    <h1 class="title">おとの せってい</h1>
+    <div class="panel">
+      <h2>🎵 BGM（おうえんバンド）</h2>
+      <div class="toggle-row"><button id="setBgmOn">オン</button><button id="setBgmOff">オフ</button></div>
+      <h2>🔔 こうかおん</h2>
+      <div class="toggle-row"><button id="setSfxOn">オン</button><button id="setSfxOff">オフ</button></div>
+      <h2>🗣️ おうえんの こえ</h2>
+      <div class="toggle-row"><button id="setVoiceOn">オン</button><button id="setVoiceOff">オフ</button></div>
+    </div>
+    <button class="btn gray" data-back>ホームに もどる</button>
+  </section>
+
+  <!-- ===== 認定証 ===== -->
+  <section id="screen-cert" class="screen">
+    <div class="certificate" id="certificate"></div>
+    <button class="btn orange no-print" id="btn-print-cert">🖨️ いんさつする</button>
+    <button class="btn gray no-print" data-back>ホームに もどる</button>
+  </section>
+</div>
+
+<script src="logic.js"></script>
+<script src="audio.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
